@@ -1,0 +1,5 @@
+line_id,order_id,product_category,line_revenue
+0001,0100,Office Supplies,12.50
+0002,0100,Electronics,49.99
+0003,0101,"Books, Maps & Guides",8.75
+0004,0102,Office Supplies,20.00
