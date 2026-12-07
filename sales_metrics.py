@@ -1,7 +1,6 @@
 from collections.abc import Collection
 from dataclasses import dataclass
-from decimal import MAX_EMAX, MIN_EMIN, Context, Decimal, localcontext
-from fractions import Fraction
+from decimal import ROUND_HALF_EVEN, Decimal
 
 import pandas as pd
 
@@ -21,40 +20,19 @@ class SalesMetrics:
     revenue_by_category: dict[str, CategoryMetrics]
 
 
-def _finite_exponent(amount: Decimal) -> int:
-    """Return the exponent of a finite revenue amount."""
-    exponent = amount.as_tuple().exponent
-    if not isinstance(exponent, int):
-        raise ValueError("Revenue amounts must be finite Decimal values.")
-    return exponent
-
-
 def _sum_revenue(amounts: Collection[Decimal]) -> Decimal:
-    """Sum finite Decimals with enough precision for all digits and carries."""
-    if len(amounts) == 0:
-        return Decimal("0")
-
-    lowest_place = min(_finite_exponent(amount) for amount in amounts)
-    highest_place = max(amount.adjusted() for amount in amounts)
-    carry_digits = len(str(len(amounts)))
-    precision = highest_place - lowest_place + 1 + carry_digits
-
-    with localcontext(Context(prec=precision, Emax=MAX_EMAX, Emin=MIN_EMIN)):
-        values = iter(amounts)
-        first_amount = next(values)
-        return sum(values, first_amount)
+    """Sum finite revenue amounts using the standard Decimal precision."""
+    return sum(amounts, Decimal("0"))
 
 
 def _round_ratio(
     numerator: Decimal, denominator: Decimal, *, percentage: bool = False
 ) -> Decimal:
-    """Round an exact ratio to two decimal places using round-half-even."""
-    scale = 10_000 if percentage else 100
-    rounded_units = round(Fraction(numerator) * scale / Fraction(denominator))
-
-    # Set the decimal places directly so the active context cannot round again.
-    sign, digits, _ = Decimal(rounded_units).as_tuple()
-    return Decimal((sign, digits, -2))
+    """Calculate a ratio or percentage rounded to two decimal places."""
+    if percentage:
+        numerator *= 100
+    rounded = (numerator / denominator).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+    return rounded.copy_abs() if rounded.is_zero() else rounded
 
 
 def calculate_sales_metrics(cleaned_sales: pd.DataFrame) -> SalesMetrics:

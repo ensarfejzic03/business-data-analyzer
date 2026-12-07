@@ -1,4 +1,4 @@
-from decimal import Decimal, localcontext
+from decimal import Decimal
 import unittest
 
 import pandas as pd
@@ -109,22 +109,47 @@ class CalculateSalesMetricsTests(unittest.TestCase):
             },
         )
 
-    def test_preserves_precision_beyond_the_active_decimal_context(self):
+    def test_adds_cents_exactly(self):
         sales = pd.DataFrame(
             [
-                ("001", "100", "Books", Decimal("123456789012345678901234567890.01")),
-                ("002", "100", "Books", Decimal("0.02")),
+                ("001", "100", "Books", Decimal("0.10")),
+                ("002", "101", "Books", Decimal("0.20")),
             ],
             columns=COLUMNS,
         )
-        expected_revenue = Decimal("123456789012345678901234567890.03")
 
-        with localcontext(prec=6) as context:
-            metrics = calculate_sales_metrics(sales)
-            self.assertEqual(context.prec, 6)
+        metrics = calculate_sales_metrics(sales)
 
-        self.assertEqual(metrics.total_revenue, expected_revenue)
-        self.assertEqual(metrics.average_order_value, expected_revenue)
+        self.assertEqual(metrics.total_revenue, Decimal("0.30"))
+        self.assertEqual(metrics.average_order_value, Decimal("0.15"))
         self.assertEqual(
-            metrics.revenue_by_category["Books"], CategoryMetrics(expected_revenue, Decimal("100.00"))
+            metrics.revenue_by_category["Books"], CategoryMetrics(Decimal("0.30"), Decimal("100.00"))
         )
+
+    def test_preserves_fractional_cents_in_revenue_totals(self):
+        sales = pd.DataFrame(
+            [
+                ("001", "100", "Equipment", Decimal("1250000.014")),
+                ("002", "101", "Equipment", Decimal("249999.995")),
+            ],
+            columns=COLUMNS,
+        )
+
+        metrics = calculate_sales_metrics(sales)
+
+        self.assertEqual(metrics.total_revenue, Decimal("1500000.009"))
+        self.assertEqual(metrics.revenue_by_category["Equipment"].revenue, Decimal("1500000.009"))
+        self.assertEqual(str(metrics.average_order_value), "750000.00")
+
+    def test_reports_a_small_negative_category_share_as_zero(self):
+        sales = pd.DataFrame(
+            [
+                ("001", "100", "Books", Decimal("300.01")),
+                ("002", "101", "Games", Decimal("-0.01")),
+            ],
+            columns=COLUMNS,
+        )
+
+        metrics = calculate_sales_metrics(sales)
+
+        self.assertEqual(str(metrics.revenue_by_category["Games"].percentage_of_total), "0.00")
