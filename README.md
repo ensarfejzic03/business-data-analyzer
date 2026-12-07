@@ -1,6 +1,24 @@
 # Business Data Analyzer
 
-Business Data Analyzer is an ongoing Python and Pandas portfolio project that turns sales-line CSV files into a data-quality report and revenue metrics. It demonstrates how to validate records before reporting on them and how to preserve monetary precision throughout the analysis.
+Business Data Analyzer is a Python and Power BI portfolio project for retail sales analysis. Python validates and cleans sales records, then Power BI uses the cleaned data for interactive reporting. The retail dataset is entirely synthetic.
+
+## Power BI dashboard
+
+![Retail Sales Performance 2025 dashboard with four KPI cards, monthly revenue, regional and category breakdowns, and three slicers](dashboard/retail-sales-dashboard.png)
+
+The **Region** and **Product Category** dropdowns and the **Order Date** range slicer let readers filter the KPI cards and revenue charts by market, product mix, and period.
+
+| Full-year result | Value |
+| --- | ---: |
+| Net revenue | $625,373.32 |
+| Unique orders | 4,629 |
+| Average order value | $135.10 |
+| Return line rate | 4.75% |
+| Valid sales lines | 10,000 |
+| Excluded problematic rows | 48 |
+| Automated tests | 24 passing |
+
+**Key findings.** Net revenue rose to $78,480.62 in November and peaked at $103,181.42 in December. Electronics led product categories at $123,015.90, and the South led regions at $213,197.60 (34.09% of net revenue). Returns accounted for 475 of the 10,000 valid lines.
 
 ## Current functionality
 
@@ -95,7 +113,36 @@ Regenerate the dataset and run the analysis from the project directory in PowerS
 .\.venv\Scripts\python.exe main.py data/retail_sales.csv --output-dir output/retail_sales
 ```
 
-On macOS or Linux, replace `.\.venv\Scripts\python.exe` with `./.venv/bin/python`. For the dashboard, use `output/retail_sales/cleaned_sales.csv` and import `order_date` as a Date column.
+On macOS or Linux, replace `.\.venv\Scripts\python.exe` with `./.venv/bin/python`.
+
+## Python to Power BI workflow
+
+1. **Generate and clean.** The seeded Python script generates the raw retail CSV. The Pandas pipeline validates the records, removes unusable rows, and writes `output/retail_sales/cleaned_sales.csv` alongside the summary, category totals, and data-quality report.
+2. **Load and type.** Power Query imports the cleaned CSV into the `Sales` table, promotes the first row to headers, and assigns column types. IDs, categories, product names, and regions are text. `order_date` is a date, `quantity` is a whole number, and `unit_price` and `line_revenue` use the fixed decimal currency type.
+3. **Measure and explore.** DAX recalculates the following measures for the active slicer selection. The 48 exclusions are reported separately by Python in `data_quality.json`.
+
+```dax
+Total Net Revenue = SUM(Sales[line_revenue])
+Total Orders = DISTINCTCOUNT(Sales[order_id])
+Total Sales Lines = COUNTROWS(Sales)
+Average Order Value = DIVIDE([Total Net Revenue], [Total Orders])
+Return Rate =
+    DIVIDE(
+        CALCULATE(COUNTROWS(Sales), Sales[line_revenue] < 0),
+        [Total Sales Lines]
+    )
+```
+
+### Open and refresh the PBIX
+
+1. Run the [synthetic retail analysis](#synthetic-retail-dataset) to create `output/retail_sales/cleaned_sales.csv`.
+2. Open your local copy of `Retail Sales Dashboard.pbix` in Power BI Desktop on Windows.
+3. Select **Home → Transform data**. In Power Query Editor, open **Home → Manage Parameters**, select **SalesFilePath**, and set **Current Value** to the full path of your generated `cleaned_sales.csv`. The report’s default is `C:\RetailAnalytics\cleaned_sales.csv`.
+4. Select **Close & Apply**, then **Home → Refresh**. If you regenerate the CSV at the same path, use **Refresh** to load the updated rows.
+
+The screenshot is included here. The PBIX is maintained separately pending removal of a legacy path in the embedded model metadata.
+
+[Power Query parameter settings](https://learn.microsoft.com/en-us/power-query/power-query-query-parameters)
 
 ## Exported files
 
@@ -128,3 +175,4 @@ On macOS or Linux, use `./.venv/bin/python -m unittest discover -s tests -v`.
 | Complete | Stage 2 — Data cleaning, duplicate and conflict detection, and data-quality reporting |
 | Complete | Stage 3 — Net revenue, order and line counts, average order value, and category analysis |
 | Complete | Stage 4 — A command-line entry point and four JSON and CSV reports |
+| Complete | Power BI dashboard — Interactive retail KPIs, trends, and breakdowns |
