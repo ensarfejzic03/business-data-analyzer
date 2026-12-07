@@ -20,6 +20,8 @@ Business Data Analyzer is an ongoing Python and Pandas portfolio project that tu
 | [`sales_export.py`](sales_export.py) | JSON and CSV output |
 | [`main.py`](main.py) | Command-line entry point |
 | [`data/sample_sales.csv`](data/sample_sales.csv) | Synthetic sales data for a reproducible example |
+| [`data/retail_sales.csv`](data/retail_sales.csv) | Synthetic retail transactions for dashboard development |
+| [`scripts/generate_sales_data.py`](scripts/generate_sales_data.py) | Recreates the retail CSV using a fixed seed |
 | [`tests/`](tests/) | Automated tests for ingestion, cleaning, metrics, and export |
 | [`requirements.txt`](requirements.txt) | Pinned Pandas dependency |
 
@@ -79,6 +81,21 @@ The sample retains all four sales lines across three unique orders. **Net revenu
 | Books, Maps & Guides | 8.75 | 9.59% |
 | Electronics | 49.99 | 54.79% |
 | Office Supplies | 32.50 | 35.62% |
+
+## Synthetic retail dataset
+
+[`data/retail_sales.csv`](data/retail_sales.csv) contains entirely synthetic retail data for January through December 2025. It includes 10,000 valid sales lines across eight product categories and four US regions. The generator assigns each order one date and region, creates single-line and multi-line orders, and increases sales-line volume in November and December. Amounts are in USD. Returns use negative quantities and revenue with positive unit prices.
+
+The CSV also includes 48 intentionally problematic rows for demonstrating cleaning. There are 12 exact duplicates, 12 rows with a missing required value, 12 rows across six conflicting line IDs, and 12 rows with invalid revenue. The cleaned export retains all nine columns, including the date, product, region, quantity, and unit price.
+
+Regenerate the dataset and run the analysis from the project directory in PowerShell. The generator uses Python’s standard library and seed `2025`.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/generate_sales_data.py
+.\.venv\Scripts\python.exe main.py data/retail_sales.csv --output-dir output/retail_sales
+```
+
+On macOS or Linux, replace `.\.venv\Scripts\python.exe` with `./.venv/bin/python`. For the dashboard, use `output/retail_sales/cleaned_sales.csv` and import `order_date` as a Date column.
 
 ## Exported files
 
